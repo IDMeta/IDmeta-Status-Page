@@ -5,7 +5,7 @@ export default function App() {
   return (
     <>
      <Header />
-      <main className="px-6 max-w-7xl mx-auto">
+      <main className="px-6 max-w-5xl mx-auto">
         <Dashboard />
       </main>
     </>
