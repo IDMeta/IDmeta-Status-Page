@@ -1,0 +1,73 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    /* IDmeta brand (same names as IDmeta-Frontend) */
+    --primary-color: #00004a;
+    --primary-darker: #000038;
+    --secondary-color: #00b2fa;
+
+    /* Page */
+    --page-bg: #f6f8fc;
+    --surface: #ffffff;
+    --border: #e3e8f1;
+    --divider: #eef1f7;
+    --text: #0b1033;
+    --muted: #4b5563;
+    --subtle: #64748b;
+    --link: #0369a1;
+
+    /* Status */
+    --ok: #047857;    --ok-soft: #ecfdf5;    --ok-line: #a7f3d0;    --ok-dot: #10b981;
+    --bad: #b91c1c;   --bad-soft: #fef2f2;   --bad-line: #fecaca;   --bad-dot: #ef4444;  --bad-wash: #fff1f1;
+    --stale: #475569; --stale-soft: #f1f5f9; --stale-line: #cbd5e1;
+
+    /* Code tile (LTO, TIN, ...) */
+    --tile-from: #e6f7ff; --tile-to: #eef1fb; --tile-line: #d6e6f5;
+  }
+
+  body {
+    @apply bg-page font-sans text-[15px] leading-normal text-ink antialiased;
+  }
+
+  a {
+    @apply text-link hover:underline;
+  }
+
+  :focus-visible {
+    @apply rounded-md outline outline-2 outline-offset-2 outline-link;
+  }
+}
+
+@layer components {
+  /* Soft glow + dot grid behind the page; the colour follows the overall status */
+  .status-backdrop {
+    @apply pointer-events-none fixed inset-0 z-0;
+  }
+  .status-backdrop::before {
+    content: "";
+    position: absolute;
+    left: 50%;
+    top: -260px;
+    width: 1100px;
+    height: 620px;
+    transform: translateX(-50%);
+    border-radius: 9999px;
+    background:
+      radial-gradient(closest-side, var(--glow), transparent),
+      radial-gradient(closest-side at 30% 40%, rgba(0, 178, 250, 0.12), transparent);
+  }
+  .status-backdrop::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background-image: radial-gradient(rgba(0, 0, 56, 0.1) 1px, transparent 1px);
+    background-size: 20px 20px;
+    mask-image: radial-gradient(ellipse at 50% 0, #000, transparent 70%);
+  }
+  .status-backdrop--ok    { --glow: rgba(16, 185, 129, 0.14); }
+  .status-backdrop--bad   { --glow: rgba(239, 68, 68, 0.13); }
+  .status-backdrop--stale { --glow: rgba(100, 116, 139, 0.12); }
+}
