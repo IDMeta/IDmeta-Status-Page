@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { RowTabs, RowTabsContent, RowTabsList, RowTabsTrigger } from "@/components/rowtabs";
 import VerificationStatus from "@/components/VerificationStatus";
+import IncidentHistory from "@/components/IncidentHistory";
 
 const TABS_CONFIG = [
   { id: "apiStatus", label: "API Status" },
@@ -26,6 +27,9 @@ export default function Dashboard() {
 
           <RowTabsContent value="apiStatus" className="mt-6">
               <VerificationStatus />
+          </RowTabsContent>
+          <RowTabsContent value="incidentHistory" className="mt-6">
+              <IncidentHistory />
           </RowTabsContent>
 
       <RowTabsContent value="incidentHistory" className="mt-6">
