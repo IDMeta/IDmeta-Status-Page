@@ -103,7 +103,8 @@ export async function POST(request) {
         return new Response("Unauthorized", { status: 401 });
     }
 
-    const shouldSave = new URL(request.url).searchParams.get("save") !== "0"; // ?save=0 = test without saving
+    const shouldSave =
+        process.env.VERCEL_ENV === "production" && new URL(request.url).searchParams.get("save") !== "0";
     const results = await checkAll();
 
     try {

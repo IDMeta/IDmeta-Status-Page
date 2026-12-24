@@ -32,9 +32,8 @@ export async function fetchIncidents() {
   return { incidents: data };
 }
 
-// Goes through the IDmeta API (not Supabase directly) so the welcome email is sent right away
 export async function subscribe(email) {
-  const response = await fetch(`${import.meta.env.VITE_API_URL}/api/status/subscribe`, {
+  const response = await fetch("/api/subscribe", {
     method: "POST",
     headers: { "Content-Type": "application/json", Accept: "application/json" },
     body: JSON.stringify({ email: email.trim().toLowerCase() }),
