@@ -1,0 +1,12 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "functions": {
+    "api/check.js": { "maxDuration": 120 }
+  },
+  "schedules": {
+    "status-check": {
+      "schedule": "*/30 * * * *",
+      "path": "/api/check"
+    }
+  }
+}
