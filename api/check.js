@@ -1,7 +1,7 @@
 import { createClient } from "@supabase/supabase-js";
 import { GROUP, SOURCES } from "./_lib/status.js";
 
-const TIMEOUT_MS = 60_000;    
+const TIMEOUT_MS = 45_000;    
 const RETRY_AFTER_MS = 10_000;
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
