@@ -1,5 +1,6 @@
 import { createClient } from "@supabase/supabase-js";
 import { GROUP, SOURCES } from "./_lib/status.js";
+import { sendSubscriberEmails, statusEmailHtml } from "./_lib/email.js";
 
 const TIMEOUT_MS = 45_000;    
 const RETRY_AFTER_MS = 10_000;
@@ -64,6 +65,38 @@ async function checkAll() {
     return results;
 }
 
+/** Emails every subscriber once per source that changed this run (UTC times). */
+async function notifySubscribers(supabase, changes) {
+    if (changes.length === 0) return; // nothing changed: no emails, no subscriber read
+
+    const { data: subscribers, error } = await supabase.from("subscribers").select("email, token");
+    if (error) {
+        console.error("[check] read subscribers failed", error.message);
+        return;
+    }
+
+    for (const row of changes) {
+        const down = row.status === "outage";
+        const time = row.since.slice(11, 16); // "2026-12-24T09:10:55.123Z" → "09:10"
+
+        const subject = down ? `[Outage] ${row.name} unavailable` : `[Recovered] ${row.name} recovered`;
+        const body = down
+            ? `${row.name} is currently unavailable (since ${time} UTC). Verification requests for it may fail until it recovers. We will email you again when it is back.`
+            : `${row.name} is working normally again (since ${time} UTC).`;
+
+        const buildHtml = (unsubscribeUrl) =>
+            statusEmailHtml({
+                intro: down ? "Service disruption" : "Service restored",
+                title: down ? `${row.name} is unavailable` : `${row.name} has recovered`,
+                message: body,
+                unsubscribeUrl,
+            });
+
+        const sent = await sendSubscriberEmails(subscribers, subject, body, buildHtml);
+        if (!sent) console.error(`[check] subscriber emails for ${row.plan} not fully sent`);
+    }
+}
+
 /** Writes each result to Supabase `components`, which the status page reads. */
 async function save(results) {
     const supabase = createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY, {
@@ -96,6 +129,31 @@ async function save(results) {
 
     const { error: writeError } = await supabase.from("components").upsert(rows, { onConflict: "plan" });
     if (writeError) throw new Error(`Supabase write failed: ${writeError.message}`);
+
+    // Sources whose status flipped this run (a brand-new source counts as previously operational)
+    const changes = rows.filter((row) => (before[row.plan]?.status ?? "operational") !== row.status);
+
+    for (const row of changes) {
+        if (row.status === "outage") {
+            // Went down: open an incident (shows in Incident History)
+            const { error } = await supabase
+                .from("incidents")
+                .insert({ plan: row.plan, name: row.name, started_at: now });
+            if (error) console.error(`[check] open incident ${row.plan} failed`, error.message);
+        } else {
+            // Recovered: close this source's open incident
+            const { error } = await supabase
+                .from("incidents")
+                .update({ resolved_at: now })
+                .eq("plan", row.plan)
+                .is("resolved_at", null);
+            if (error) console.error(`[check] resolve incident ${row.plan} failed`, error.message);
+        }
+    }
+
+    await notifySubscribers(supabase, changes);
+
+    return changes;
 }
 
 export async function POST(request) {

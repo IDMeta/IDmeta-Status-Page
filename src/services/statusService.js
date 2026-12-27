@@ -41,3 +41,14 @@ export async function subscribe(email) {
 
   if (!response.ok) throw new Error(`Subscribe failed (${response.status})`);
 }
+
+// Our own Vercel function (api/unsubscribe.js) removes the subscriber with this token
+export async function unsubscribe(token) {
+  const response = await fetch("/api/unsubscribe", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Accept: "application/json" },
+    body: JSON.stringify({ token }),
+  });
+
+  if (!response.ok) throw new Error(`Unsubscribe failed (${response.status})`);
+}
