@@ -1,11 +1,21 @@
 import { useState } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
-import { Users } from "lucide-react";
-import { PageHeader, panel, btnGhost, btnDanger, formatPht } from "./AdminShared";
+import { Search, Users } from "lucide-react";
+import AddSubscriberDialog from "./AddSubscriberDialog";
+import { PageHeader, panel, input, btnGhost, btnDanger, formatPht } from "./AdminShared";
 
-/** Subscribers: a table of everyone who gets status emails, with a Remove button that asks first. */
-export default function AdminSubscribers({ subscribers, onRemove }) {
+/** Subscribers: search, add, and a table of everyone who gets status emails, with a Remove button that asks first. */
+export default function AdminSubscribers({ subscribers, onAdd, onRemove }) {
   const [removing, setRemoving] = useState(null); // email waiting for "Are you sure?" (null = no popup)
+  const [searchText, setSearchText] = useState(""); // what is typed in the search bar
+  const [search, setSearch] = useState(""); // what the table is filtered by, set when Enter is pressed
+
+  const matches = subscribers.filter((subscriber) => subscriber.email.toLowerCase().includes(search));
+
+  function handleSearch(event) {
+    event.preventDefault(); // stop the browser reloading the page
+    setSearch(searchText.trim().toLowerCase());
+  }
 
   const th = "h-12 px-4 text-left text-sm font-medium text-zinc-500";
   const td = "h-[53px] px-4 text-sm";
@@ -15,6 +25,25 @@ export default function AdminSubscribers({ subscribers, onRemove }) {
       <PageHeader Icon={Users} title="Subscribers">
         {subscribers.length} {subscribers.length === 1 ? "person gets" : "people get"} an email when a status changes.
       </PageHeader>
+
+      <div className="mb-4 flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
+        <form role="search" onSubmit={handleSearch} className="relative sm:max-w-sm">
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-500" aria-hidden="true" />
+          <input
+            type="search"
+            aria-label="Search subscribers by email"
+            placeholder="Search by email"
+            value={searchText}
+            onChange={(event) => {
+              setSearchText(event.target.value);
+              if (!event.target.value) setSearch(""); // cleared: show everyone again
+            }}
+            className={`${input} h-10 pl-9`}
+          />
+        </form>
+
+        <AddSubscriberDialog subscribers={subscribers} onAdd={onAdd} />
+      </div>
 
       <div className={`${panel} overflow-x-auto`}>
         <table className="w-full border-collapse">
@@ -26,12 +55,14 @@ export default function AdminSubscribers({ subscribers, onRemove }) {
             </tr>
           </thead>
           <tbody>
-            {subscribers.length === 0 ? (
+            {matches.length === 0 ? (
               <tr>
-                <td colSpan={3} className="px-4 py-12 text-center text-zinc-500">No subscribers yet.</td>
+                <td colSpan={3} className="px-4 py-12 text-center text-zinc-500 [overflow-wrap:anywhere]">
+                  {search ? `No subscribers match “${search}”.` : "No subscribers yet."}
+                </td>
               </tr>
             ) : (
-              subscribers.map((subscriber) => (
+              matches.map((subscriber) => (
                 <tr key={subscriber.email} className="border-b border-zinc-100 last:border-b-0">
                   <td className={`${td} text-zinc-950`}>{subscriber.email}</td>
                   <td className={`${td} whitespace-nowrap text-zinc-600`}>{formatPht(subscriber.created_at)}</td>

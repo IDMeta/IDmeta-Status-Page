@@ -1,6 +1,7 @@
 import { createClient } from "@supabase/supabase-js";
 import { SOURCES } from "./_lib/status.js";
 import { sendSubscriberEmails, statusEmailHtml } from "./_lib/email.js";
+import { isAdmin } from "./_lib/admin.js";
 
 const TIMEOUT_MS = 100_000; // how long to wait for an answer (NBI is slow)
 const RETRY_AFTER_MS = 10_000; // pause before trying a failed source again
@@ -155,6 +156,23 @@ async function save(results) {
     const { error: writeError } = await supabase.from("components").upsert(rows, { onConflict: "plan" });
     if (writeError) throw new Error(`Supabase write failed: ${writeError.message}`);
 
+    // Manual sources (ID, AU): save their row without calling their endpoint. An existing status is kept.
+    const manualRows = SOURCES.filter((source) => !source.auto).map((source) => {
+        const old = before[source.plan];
+
+        return {
+            plan: source.plan,
+            group_name: source.group,
+            name: source.name,
+            status: old?.status ?? "operational",
+            since: old?.since ?? now,
+            sort: SOURCES.indexOf(source),
+        };
+    });
+
+    const { error: manualError } = await supabase.from("components").upsert(manualRows, { onConflict: "plan" });
+    if (manualError) console.error("[check] save manual sources failed", manualError.message);
+
     // Sources whose status flipped this run (a brand-new source counts as previously operational)
     const changes = rows.filter((row) => (before[row.plan]?.status ?? "operational") !== row.status);
 
@@ -181,8 +199,18 @@ async function save(results) {
     return changes;
 }
 
+/** Who may start a check: Vercel's scheduler (it sends CRON_SECRET) or an admin (the Run Scheduler button). */
+async function isAllowed(request) {
+    if (process.env.CRON_SECRET && request.headers.get("authorization") === `Bearer ${process.env.CRON_SECRET}`) return true;
+
+    const supabase = createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY, {
+        auth: { persistSession: false },
+    });
+    return isAdmin(supabase, request);
+}
+
 export async function POST(request) {
-    if (!process.env.CRON_SECRET || request.headers.get("authorization") !== `Bearer ${process.env.CRON_SECRET}`) {
+    if (!(await isAllowed(request))) {
         return new Response("Unauthorized", { status: 401 });
     }
 
@@ -201,6 +229,7 @@ export async function POST(request) {
         saved: shouldSave,
         results: results.map((r) => ({
             source: r.source.code,
+            name: r.source.name,
             status: r.result === "ok" ? "operational" : r.result === "failed" ? "outage" : "skipped",
             httpStatus: r.httpStatus ?? null,
             errorCode: r.errorCode ?? null,

@@ -7,7 +7,7 @@ const PH_SOURCES = [
     code: "LTO",
     name: "PH LTO Drivers License",
     endpoint: "/api/v3/verifications/philippines/driving-license-passthrough",
-    testInput: { licenseNumber: process.env.STATUS_TEST_LTO_LICENSE },
+    testInput: { licenseNumber: "N00-00-000000" },
   },
   {
     plan: "philippines_prc",

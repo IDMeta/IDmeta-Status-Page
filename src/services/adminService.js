@@ -43,11 +43,11 @@ export async function removeSubscriber(email) {
   if (error) throw error;
 }
 
-/** Create and resolve go through our own server function, because they also send emails. */
-async function postIncident(body) {
+/** Calls one of our own server functions as the signed-in admin. */
+async function postAsAdmin(url, body) {
   const { data } = await supabase.auth.getSession();
 
-  const response = await fetch("/api/admin/incident", {
+  const response = await fetch(url, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
@@ -58,8 +58,12 @@ async function postIncident(body) {
 
   const result = await response.json().catch(() => ({}));
   if (!response.ok) throw new Error(result.message ?? `Request failed (${response.status})`);
-  return result; // { emailed: true } or { emailed: false }
+  return result;
 }
 
-export const createIncident = (plan, message) => postIncident({ action: "create", plan, message });
-export const resolveIncident = (id, message) => postIncident({ action: "resolve", id, message });
+// Both also send emails, and return { emailed: true } or { emailed: false }
+export const createIncident = (plan, message) => postAsAdmin("/api/admin/incident", { action: "create", plan, message });
+export const resolveIncident = (id, message) => postAsAdmin("/api/admin/incident", { action: "resolve", id, message });
+
+/** Runs the same check as Vercel's scheduler. Returns { saved, results: [{ name, status, ... }] }. */
+export const runScheduler = () => postAsAdmin("/api/check", {});

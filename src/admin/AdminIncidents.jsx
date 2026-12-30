@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { TriangleAlert, ChevronRight, CircleCheck } from "lucide-react";
 import { PageHeader, Field, panel, input, btn, btnGhost, shownName, formatPht } from "./AdminShared";
+import ComponentPicker from "./ComponentPicker";
 
 const DEFAULT_MESSAGE = "We are currently investigating this issue.";
 
@@ -71,29 +72,22 @@ function CreateIncident({ components, openIncidents, nameOf, onCreate }) {
   return (
     <form onSubmit={handleSubmit} noValidate className={`${panel} p-7`}>
       <Field
-        label="Component affected"
+        label="Verification affected"
         htmlFor="c-comp"
         hint="Components with an ongoing incident can't be picked."
-        error={errors.plan && "Choose a component."}
+        error={errors.plan && "Choose a verification type."}
       >
-        <select
+        <ComponentPicker
           id="c-comp"
+          components={components}
+          busyPlans={busyPlans}
           value={plan}
-          onChange={(event) => {
-            setPlan(event.target.value);
+          onChange={(picked) => {
+            setPlan(picked);
             setErrors((e) => ({ ...e, plan: false }));
           }}
-          aria-invalid={errors.plan}
-          className={`${input} h-10`}
-        >
-          <option value="">Select a component</option>
-          {components.map((c) => (
-            <option key={c.plan} value={c.plan} disabled={busyPlans.has(c.plan)}>
-              {shownName(c)}
-              {busyPlans.has(c.plan) ? " (ongoing incident)" : ""}
-            </option>
-          ))}
-        </select>
+          invalid={errors.plan}
+        />
       </Field>
 
       <Field label="Message" htmlFor="c-msg" error={errors.message && "Enter a message."}>
@@ -112,14 +106,13 @@ function CreateIncident({ components, openIncidents, nameOf, onCreate }) {
 
       <Field label="Subscribers will see">
         <div className="rounded-lg border border-dashed border-zinc-300 bg-page px-4 py-3.5">
-          <p className="font-semibold text-bad">{plan ? `${nameOf(plan)} unavailable` : "Choose a component"}</p>
+          <p className="font-semibold text-bad">{plan ? `${nameOf(plan)} unavailable` : "Choose a verification type"}</p>
           <p className="mt-0.5 text-sm text-zinc-500">{message.trim()}</p>
         </div>
       </Field>
 
       <div className="flex flex-wrap items-center gap-2.5">
         <button type="submit" className={btn}>Create incident</button>
-        <span className="text-[13px] text-zinc-500">Sets the component to Outage and emails subscribers.</span>
       </div>
     </form>
   );

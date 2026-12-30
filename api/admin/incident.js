@@ -1,23 +1,12 @@
 import { createClient } from "@supabase/supabase-js";
 import { sendSubscriberEmails, statusEmailHtml } from "../_lib/email.js";
+import { isAdmin } from "../_lib/admin.js";
 
 const fail = (status, message) => Response.json({ message }, { status });
 
 // Admins type the name and message, so "<" must be shown as text, not treated as HTML
 const escapeHtml = (text) =>
   text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/\n/g, "<br>");
-
-/** True only if the request comes from a signed-in user who is in the `admins` table. */
-async function isAdmin(supabase, request) {
-  const token = (request.headers.get("authorization") ?? "").replace(/^Bearer /, "");
-  if (!token) return false;
-
-  const { data, error } = await supabase.auth.getUser(token); // Supabase checks the token is real
-  if (error || !data.user) return false;
-
-  const { data: admin } = await supabase.from("admins").select("user_id").eq("user_id", data.user.id).maybeSingle();
-  return Boolean(admin);
-}
 
 /** Emails every subscriber. Returns false if the emails could not all be sent. */
 async function emailSubscribers(supabase, { subject, intro, title, message }) {

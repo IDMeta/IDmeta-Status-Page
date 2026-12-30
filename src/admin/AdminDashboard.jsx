@@ -1,10 +1,10 @@
 import { useState } from "react";
-import { LayoutDashboard, Pencil, ChevronLeft } from "lucide-react";
+import { LayoutDashboard, Pencil, ChevronLeft, LoaderCircle } from "lucide-react";
 import StatusBadge from "@/components/StatusBadge";
 import { PageHeader, Field, panel, input, btn, btnGhost, shownName, formatPht } from "./AdminShared";
 
 /** Dashboard: the list of sources, or the edit form when the pencil is clicked. */
-export default function AdminDashboard({ components, onSave }) {
+export default function AdminDashboard({ components, onSave, checking, onRunScheduler }) {
   const lastCheckedAt = components.map((c) => c.last_checked_at).filter(Boolean).sort().at(-1); // newest check
   const groups = [...new Set(components.map((c) => c.group))]; // each category once, in order
   const [editingPlan, setEditingPlan] = useState(null); // which source is being edited (null = show the list)
@@ -24,9 +24,20 @@ export default function AdminDashboard({ components, onSave }) {
 
   return (
     <>
-      <PageHeader Icon={LayoutDashboard} title="Dashboard">
-        What the public status page shows right now. Use the pencil to change a name or status.
-      </PageHeader>
+      <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between sm:gap-4">
+        <div>
+          <PageHeader Icon={LayoutDashboard} title="Dashboard">
+            What the public status page shows right now. Use the pencil to change a name or status.
+          </PageHeader>
+        </div>
+
+        <div className="mb-5 flex shrink-0 gap-2.5">
+          <button type="button" onClick={onRunScheduler} disabled={checking} className={`${btn} gap-2`}>
+            {checking && <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden="true" />}
+            {checking ? "Running…" : "Run Scheduler"}
+          </button>
+        </div>
+      </div>
 
       <p className="mx-0.5 mb-2.5 text-right text-[13px] text-zinc-500">{lastCheckedAt ? `Last checked ${formatPht(lastCheckedAt)} PHT` : "Not checked yet"}</p>
 
