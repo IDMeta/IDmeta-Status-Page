@@ -1,12 +1,7 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
+  "rewrites": [{ "source": "/admin", "destination": "/index.html" }],
   "functions": {
-    "api/check.js": { "maxDuration": 120 }
-  },
-  "schedules": {
-    "status-check": {
-      "schedule": "*/30 * * * *",
-      "path": "/api/check"
-    }
+    "api/check.js": { "maxDuration": 240 }
   }
 }

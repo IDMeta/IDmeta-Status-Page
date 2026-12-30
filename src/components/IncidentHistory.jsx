@@ -43,6 +43,7 @@ function toEvents(incidents) {
             name: incident.name,
             time: incident.started_at,
             ongoing: !incident.resolved_at,
+            message: incident.message,
         });
 
         if (incident.resolved_at) {
@@ -53,6 +54,7 @@ function toEvents(incidents) {
                 name: incident.name,
                 time: incident.resolved_at,
                 ongoing: false,
+                message: incident.resolved_message,
                 lasted: duration(incident.started_at, incident.resolved_at),
             });
         }
@@ -81,6 +83,8 @@ function groupByIncident(events) {
 
 // The sentence after "Resolved –" / "Outage –"
 function eventMessage(event) {
+    if (event.message) return event.message; // written by an admin
+
     return event.type === "resolved"
         ? `${event.name} has been working normally again. The outage lasted ${event.lasted}.`
         : `${event.name} requests through IDmeta are not completing. Verifications may return "Government site down". This page updates automatically when it recovers.`;

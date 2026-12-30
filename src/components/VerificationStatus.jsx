@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { fetchStatus } from "@/services/statusService";
+import StatusBadge from "@/components/StatusBadge";
 
 // Older than this = the checker may have stopped (same 90 min as the API's stale_after_minutes)
 const STALE_AFTER_MS = 90 * 60 * 1000;
@@ -44,6 +45,7 @@ export default function VerificationStatus() {
   }
 
   const stale = lastCheckedAt && Date.now() - new Date(lastCheckedAt) > STALE_AFTER_MS;
+  const groups = [...new Set(verifications.map((v) => v.group))]; // each category once, in order
 
   return (
     <div className="flex flex-col gap-3">
@@ -58,37 +60,25 @@ export default function VerificationStatus() {
         <p className="self-end px-1 text-right text-[13px] text-ink-subtle">Not checked yet</p>
       )}
 
-      <section className="rounded-2xl border border-line bg-surface shadow-card">
-        <h2 className="border-b border-line-soft px-5 py-4 font-semibold text-primary-darker">
-          Philippine government sources
-        </h2>
+      {groups.map((group) => (
+        <section key={group} className="rounded-2xl border border-line bg-surface shadow-card">
+          <h2 className="border-b border-line-soft px-5 py-4 font-semibold text-primary-darker">{group}</h2>
 
-        <ul>
-          {verifications.map((v) => (
-            <li key={v.plan} className="flex items-center gap-4 border-t border-line-soft px-5 py-4 first:border-t-0">
-              <div className="flex-1">
-                <p className="font-medium text-ink">{v.name}</p>
-              </div>
+          <ul>
+            {verifications
+              .filter((v) => v.group === group)
+              .map((v) => (
+                <li key={v.plan} className="flex items-center gap-4 border-t border-line-soft px-5 py-4 first:border-t-0">
+                  <div className="flex-1">
+                    <p className="font-medium text-ink">{v.name}</p>
+                  </div>
 
-              {v.status === "operational" && (
-                <span className="rounded-full border border-ok-line bg-ok-soft px-2.5 py-1 text-[13px] font-medium text-ok">
-                  Operational
-                </span>
-              )}
-              {v.status === "outage" && (
-                <span className="rounded-full border border-bad-line bg-bad-soft px-2.5 py-1 text-[13px] font-semibold text-bad">
-                  Outage
-                </span>
-              )}
-              {v.status === "unknown" && (
-                <span className="rounded-full border border-stale-line bg-stale-soft px-2.5 py-1 text-[13px] font-medium text-stale">
-                  Not checked yet
-                </span>
-              )}
-            </li>
-          ))}
-        </ul>
-      </section>
+                  <StatusBadge status={v.status} />
+                </li>
+              ))}
+          </ul>
+        </section>
+      ))}
     </div>
   );
 }

@@ -1,9 +1,9 @@
 import { createClient } from "@supabase/supabase-js";
-import { GROUP, SOURCES } from "./_lib/status.js";
+import { SOURCES } from "./_lib/status.js";
 import { sendSubscriberEmails, statusEmailHtml } from "./_lib/email.js";
 
-const TIMEOUT_MS = 45_000;    
-const RETRY_AFTER_MS = 10_000;
+const TIMEOUT_MS = 100_000; // how long to wait for an answer (NBI is slow)
+const RETRY_AFTER_MS = 10_000; // pause before trying a failed source again
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -27,7 +27,15 @@ async function runCheck(source) {
 
         const json = await response.json().catch(() => ({}));
 
-        return { success: json.success === true, httpStatus: response.status, errorCode: json.code ?? null };
+        // Some sources can only answer our fake input with a known error. That still proves they're up.
+        // transactionId is empty when the API rejected the input itself, without asking the source.
+        const expectedError = Boolean(source.expectedError && json.transactionId && json.errors?.[source.expectedError]);
+
+        return {
+            success: json.success === true || expectedError,
+            httpStatus: response.status,
+            errorCode: json.code ?? null,
+        };
     } catch (error) {
         return { success: false, httpStatus: null, errorCode: null, reason: error.name };
     }
@@ -41,6 +49,11 @@ function classify(check) {
         return { ...check, result: "skipped", reason: "monitor account rejected" };
     }
 
+    // 404 = this API doesn't have the endpoint (yet), 429 = we called too often. Neither says anything about the source.
+    if ([404, 429].includes(check.httpStatus)) {
+        return { ...check, result: "skipped", reason: `API answered ${check.httpStatus}` };
+    }
+
     if (check.errorCode === "VALIDATION_FAILED") {
         return { ...check, result: "skipped", reason: "test input failed validation" };
     }
@@ -52,8 +65,10 @@ function classify(check) {
 }
 
 async function checkAll() {
-    // All 7 at the same time, so the whole run takes ~1 minute, not ~7
-    let results = await Promise.all(SOURCES.map(async (source) => ({ source, ...classify(await runCheck(source)) })));
+    const autoSources = SOURCES.filter((source) => source.auto); // the others are updated by an admin
+
+    // All at the same time, so the whole run takes as long as the slowest source, not all of them added up
+    let results = await Promise.all(autoSources.map(async (source) => ({ source, ...classify(await runCheck(source)) })));
 
     if (results.some((r) => r.result === "failed")) {
         await sleep(RETRY_AFTER_MS);
@@ -109,8 +124,18 @@ async function save(results) {
     const before = Object.fromEntries(previous.map((row) => [row.plan, row]));
     const now = new Date().toISOString();
 
+    // Incidents created by an admin (they have a message) stay open until an admin resolves them
+    const { data: held, error: heldError } = await supabase
+        .from("incidents")
+        .select("plan")
+        .is("resolved_at", null)
+        .not("message", "is", null);
+    if (heldError) throw new Error(`Supabase read failed: ${heldError.message}`);
+    const heldPlans = new Set(held.map((incident) => incident.plan));
+
     const rows = results
         .filter((r) => r.result !== "skipped") // skipped = we learned nothing, leave the row alone
+        .filter((r) => !heldPlans.has(r.source.plan)) // an admin is handling this one
         .map((r) => {
             const status = r.result === "ok" ? "operational" : "outage";
             const old = before[r.source.plan];
@@ -118,7 +143,7 @@ async function save(results) {
 
             return {
                 plan: r.source.plan,
-                group_name: GROUP,
+                group_name: r.source.group,
                 name: r.source.name,
                 status,
                 since: changed || !old?.since ? now : old.since, // only moves when the status changes

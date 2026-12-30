@@ -3,7 +3,7 @@ import { supabase } from "@/lib/supabase";
 export async function fetchStatus() {
   const { data, error } = await supabase
     .from("components")
-    .select("plan, group:group_name, name, status, since, last_checked_at")
+    .select("plan, group:group_name, name, display_name, status, since, last_checked_at")
     .order("sort");
 
   if (error) throw error;
@@ -15,7 +15,10 @@ export async function fetchStatus() {
     .sort()
     .at(-1) ?? null;
 
-  return { components: data, lastCheckedAt };
+  // Show the admin's edited name if there is one
+  const components = data.map((row) => ({ ...row, name: row.display_name || row.name }));
+
+  return { components, lastCheckedAt };
 }
 
 export async function fetchIncidents() {
@@ -23,7 +26,7 @@ export async function fetchIncidents() {
 
   const { data, error } = await supabase
     .from("incidents")
-    .select("id, name, started_at, resolved_at")
+    .select("id, name, started_at, resolved_at, message, resolved_message")
     .gte("started_at", sevenDaysAgo)
     .order("started_at", { ascending: false })
     .limit(100);
