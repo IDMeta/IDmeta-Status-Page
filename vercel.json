@@ -3,5 +3,11 @@
   "rewrites": [{ "source": "/admin", "destination": "/index.html" }],
   "functions": {
     "api/check.js": { "maxDuration": 240 }
+  },
+  "schedules": {
+    "status-check": {
+      "schedule": "*/30 * * * *",
+      "path": "/api/check"
+    }
   }
 }
